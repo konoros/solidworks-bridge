@@ -71,13 +71,13 @@ $env:SW_PYTHON = "C:\Python312\python.exe"
 | 命令 | 说明 |
 |---|---|
 | `status` | 版本号、打开文档数、当前文档概览 |
-| `new --type part\|assembly\|drawing` | 新建文档，可 `--template`、工程图 `--paper-size` |
+| `new --type part\|assembly\|drawing` | 新建文档：`--template` 换模板（默认 `gb_part.prtdot`）；工程图可给 `--paper-size 6 --paper-w 0.42 --paper-h 0.297`（A3 横向，就是默认值） |
 | `open <path>` | 打开已有文档 |
 | `save [--path <path>]` | 另存 / 保存 |
 | `close` | 关闭当前文档（未保存会弹窗，先 `save`） |
-| `sketch --plane front\|top\|right --shapes "..."` | 画草图，按名字模糊匹配基准面（中文界面也行） |
-| `extrude --depth 10` | 拉伸：`--through-all` `--mid` `--draft 3` `--flip` |
-| `cut` | 切除，默认贯穿：`--blind --depth 5` `--dir` `--flip` |
+| `sketch --plane front\|top\|right --shapes "..."` | 画草图：`front\|top\|right` 直接取第 1/2/3 个基准面（不看名字，中文界面一样能用）；给别的名字则按子串匹配特征名，所以 `基准面1`、`草图2` 也能当平面 |
+| `extrude --depth 10` | 拉伸：`--through-all` `--mid` `--draft 3` `--flip` `--no-merge`（结果独立成体） |
+| `cut` | 切除，默认贯穿：`--blind --depth 5` `--dir` `--flip` `--draft 3` |
 | `revolve --angle 360` | 旋转（草图里要有中心线/轴线） |
 | `fillet --radius 3 --edges vertical` | 圆角 |
 | `chamfer --distance 1 --edges vertical` | 倒角 |
@@ -89,16 +89,16 @@ $env:SW_PYTHON = "C:\Python312\python.exe"
 | `surface-sweep --outline 草图1 --path 草图2` | 扫描曲面 |
 | `thicken --thickness 3` | 曲面加厚成实体，`--faces all\|near:x,y,z`，`--no-merge` 让结果独立成体 |
 | `offset-surface --distance 5` | 等距偏移曲面，`--faces all\|near:x,y,z` |
-| `sew` | 缝合曲面体，`--tolerance 0.01` |
+| `sew` | 缝合曲面体，`--tolerance 0.01`，`--bodies surface\|solid\|all` |
 | `extend-surface --distance 10` | 延伸曲面边，`--edges all\|near:...` |
-| `combine --operation subtract` | 实体布尔：`add\|subtract\|intersect`，`--target largest\|smallest\|#i\|near:x,y,z` |
-| `trim-surface --tool last --target first` | 裁剪曲面：用工具曲面体剪切目标曲面，`--mode standard\|mutual`、`--sew`；选不到面时换 `--tool-mark 4 --target-mark 1` |
-| `fill-surface --edges all` | 填充曲面：在封闭边线环上补曲面片 |
+| `combine --operation subtract` | 实体布尔：`add\|subtract\|intersect`，`--target largest\|smallest\|first\|last\|#i\|near:x,y,z`，`--tools all`（除目标外全部）或指定单个体 |
+| `trim-surface --tool last --target first` | 裁剪曲面：用工具曲面体剪切目标曲面，`--mode standard\|mutual`、`--sew`；若 `PreTrimSurface` 拒绝或没生成特征，换 `--tool-mark 4 --target-mark 1` |
+| `fill-surface --edges all` | 填充曲面：在封闭边线环上补曲面片，`--resolution 1` 控制补片密度 |
 | `boundary-surface --sketches 草图1,草图2` | 边界曲面：先放样再 `ConvertLoftOrSweepToNetBlend` 转网络面；也可 `--from-feature 曲面-放样1` 转换已有特征 |
-| `export --out out\x.step` | 导出 step / stl / igs / pdf |
+| `export --out out\x.step` | 导出 step / stl / igs / pdf，格式由扩展名决定；`--format` 只覆盖返回里的 `format` 字段 |
 | `info` | 包围盒、体积、面积、质心、实体/曲面体数量、曲面面积、特征树 |
 | `rebuild` | 重建并回读体积 |
-| `screenshot --out out\v.bmp` | 存视图截图 |
+| `screenshot --out out\v.bmp` | 存视图截图，`--width 1400 --height 900` |
 | `macro <path> [--module --method]` | 跑已有 VBA 宏 |
 | `exec --code "..."` | 任意 COM 兜底，预置 `sw`、`model`、`bridge`、`MM`、`val` |
 
@@ -181,7 +181,7 @@ centerline x1 y1 x2 y2  构造线 / 旋转轴（旋转、旋转曲面用）
 .\sw.cmd boundary-surface --from-feature 曲面-放样1
 ```
 
-- `trim-surface` 的两个体用 `--tool/-target` 选定：`first|last|#i|near:x,y,z|名称子串`。
+- `trim-surface` 的两个体用 `--tool` / `--target` 选定：`first|last|#i|near:x,y,z|名称子串`。
   SolidWorks 靠选择标记区分工具(默认 mark 1)与目标(默认 mark 4)；极少数版本相反，
   报错时按提示交换 `--tool-mark/--target-mark` 即可。
 - `boundary-surface`：SW2025 的 API **没有**直接创建边界曲面的接口，本工具走官方等价路线
@@ -272,10 +272,14 @@ centerline x1 y1 x2 y2  构造线 / 旋转轴（旋转、旋转曲面用）
 
 - 装配体配合、工程图视图、方程式/配置驱动：没有高层命令，用 `exec` 写 COM，或自行补
   `swbridge.py`。
-- 曲面：已支持拉伸/旋转/放样/扫描/平面/延伸/偏移/缝合/加厚，但**曲面裁剪（剪裁曲面）暂未
-  封装**——`PreTrimSurface` / `PostTrimSurface` 的选择标记与参数组合还没试通，
-  请先在界面里做，或用 `exec` 自行试验。也没有边界曲面（Boundary Surface）。
-- 选面只支持 `all` 与 `near:x,y,z`（三角面片质心就近），没有按面索引/名称选择。
+- 曲面命令已覆盖到裁剪/填充/边界（`trim-surface`、`fill-surface`、`boundary-surface`），
+  但有两处必须知道的边界：`boundary-surface` 走的是"先放样、再用
+  `ConvertLoftOrSweepToNetBlend` 转网络面"的等价路线（SW2025 API 没有直接创建边界曲面的
+  入口），两个方向曲线的控制点、连续性这类精细调节还得回界面做；`trim-surface` 依赖选择
+  标记（默认工具 mark 1、目标 mark 4），换零件时若 `PreTrimSurface` 拒绝、或特征树没新增，
+  按报错提示对调 `--tool-mark` / `--target-mark` 再试。
+- 选面只支持 `all` 与 `near:x,y,z`（三角面片质心就近），没有按面索引/名称选择；选边除了
+  这两种，还可按几何特征（`vertical` / `horizontal` / `circular`）。
 - 多实体零件：`volume_mm3` 已按实体求和，但 `mass_properties` 只报第一个实体。
 - `close` 遇到未保存的改动会弹窗阻塞（无人值守脚本请先 `save`）。
 - 只测过 Windows + SW2025 + 中文界面；英文界面按"第 1/2/3 个基准面"定位，理论可用但

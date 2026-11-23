@@ -174,6 +174,8 @@ centerline x1 y1 x2 y2            构造线/旋转轴（旋转、旋转曲面必
    往往不报错也不生成特征。
 6. **布尔要传 VARIANT 数组**：`InsertCombineFeature(15902, commonBody, bodies)` 第三参必须是
    `win32.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, [...])`，第二参也不能是 `None`。
+7. **裁剪曲面的选区标记**：`trim-surface` 默认工具曲面体标 `1`、目标标 `4`；`PreTrimSurface`
+   拒绝选择、或返回后特征树没新增项时，换 `--tool-mark 4 --target-mark 1` 重试。
 
 ## 自定义/扩展
 
